@@ -1,0 +1,10 @@
+version: v0.1
+testId: az400-health
+testType: Locust
+testPlan: locustfile.py
+engineInstances: 1
+properties:
+  userPropertyFile: locust.conf
+failureCriteria:
+  - avg(response_time_ms) > 500
+  - percentage(error) > 5

@@ -1,0 +1,13 @@
+trigger: none
+pool:
+  vmImage: ubuntu-latest
+steps:
+  - task: AzureLoadTest@1
+    inputs:
+      azureSubscription: sc-az400-credit
+      loadTestConfigFile: load/config.yaml
+      loadTestResource: alt-az400-778c6275
+      resourceGroup: rg-az400-lab08
+  - publish: $(System.DefaultWorkingDirectory)/loadTest
+    artifact: loadTestResults
+    condition: succeededOrFailed()
