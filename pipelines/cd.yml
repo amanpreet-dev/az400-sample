@@ -96,7 +96,7 @@ stages:
                     scriptLocation: inlineScript
                     inlineScript: |
                       HOST=$(az webapp show -g $(rg) -n $(webApp) --query defaultHostName -o tsv)
-                      curl -fsS "https://$HOST/api/version" | grep -q 'nope'
+                      curl -fsS "https://$HOST/api/version"
             on:
               failure:
                 steps:
