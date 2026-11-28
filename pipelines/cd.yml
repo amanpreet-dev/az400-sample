@@ -1,0 +1,110 @@
+trigger: none
+variables:
+  webApp: app-az400-778c6275
+  rg: rg-az400-lab08
+  sc: sc-az400-credit
+
+stages:
+  - stage: Build
+    jobs:
+      - job: Build
+        pool:
+          vmImage: ubuntu-latest
+        steps:
+          - task: UseNode@1
+            inputs:
+              version: "24.x"
+          - script: |
+              npm ci --omit=dev 2>/dev/null || npm install --omit=dev
+              mkdir -p out && cp -r src package.json out/ && [ -d node_modules ] && cp -r node_modules out/ || true
+            displayName: Production dependencies
+          - task: ArchiveFiles@2
+            inputs:
+              rootFolderOrFile: out
+              includeRootFolder: false
+              archiveFile: $(Build.ArtifactStagingDirectory)/app-$(Build.BuildNumber).zip
+          - publish: $(Build.ArtifactStagingDirectory)
+            artifact: drop
+
+  - stage: Staging
+    dependsOn: Build
+    jobs:
+      - deployment: DeployStaging
+        pool:
+          vmImage: ubuntu-latest
+        environment: az400-staging
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - task: AzureCLI@2
+                  displayName: Version setting (travels with the code)
+                  inputs:
+                    azureSubscription: $(sc)
+                    scriptType: bash
+                    scriptLocation: inlineScript
+                    inlineScript: az webapp config appsettings set -g $(rg) -n $(webApp) --slot staging --settings APP_VERSION=$(Build.BuildNumber) -o none
+                - task: AzureWebApp@1
+                  inputs:
+                    azureSubscription: $(sc)
+                    appType: webAppLinux
+                    appName: $(webApp)
+                    deployToSlotOrASE: true
+                    resourceGroupName: $(rg)
+                    slotName: staging
+                    package: $(Pipeline.Workspace)/drop/*.zip
+                    startUpCommand: npm start
+                - task: AzureCLI@2
+                  displayName: Smoke test staging
+                  inputs:
+                    azureSubscription: $(sc)
+                    scriptType: bash
+                    scriptLocation: inlineScript
+                    inlineScript: |
+                      HOST=$(az webapp show -g $(rg) -n $(webApp) -s staging --query defaultHostName -o tsv)
+                      for i in $(seq 1 12); do
+                        curl -fsS "https://$HOST/api/version" && exit 0
+                        sleep 10
+                      done
+                      exit 1
+
+  - stage: Production
+    dependsOn: Staging
+    jobs:
+      - deployment: Swap
+        pool:
+          vmImage: ubuntu-latest
+        environment: az400-prod
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - download: none
+                - task: AzureAppServiceManage@0
+                  displayName: Swap staging → production
+                  inputs:
+                    azureSubscription: $(sc)
+                    Action: Swap Slots
+                    WebAppName: $(webApp)
+                    ResourceGroupName: $(rg)
+                    SourceSlot: staging
+                - task: AzureCLI@2
+                  displayName: Verify production
+                  inputs:
+                    azureSubscription: $(sc)
+                    scriptType: bash
+                    scriptLocation: inlineScript
+                    inlineScript: |
+                      HOST=$(az webapp show -g $(rg) -n $(webApp) --query defaultHostName -o tsv)
+                      curl -fsS "https://$HOST/api/version"
+            on:
+              failure:
+                steps:
+                  - task: AzureAppServiceManage@0
+                    displayName: ROLLBACK – swap back
+                    inputs:
+                      azureSubscription: $(sc)
+                      Action: Swap Slots
+                      WebAppName: $(webApp)
+                      ResourceGroupName: $(rg)
+                      SourceSlot: staging
