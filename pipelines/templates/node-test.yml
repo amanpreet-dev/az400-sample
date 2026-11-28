@@ -15,3 +15,11 @@ steps:
       testResultsFormat: JUnit
       testResultsFiles: test-results.xml
       testRunTitle: Node ${{ parameters.nodeVersion }}
+  - task: UseDotNet@2 # documented prerequisite of PublishCodeCoverageResults@2
+    inputs:
+      packageType: sdk
+      version: 8.x
+  - task: PublishCodeCoverageResults@2
+    condition: succeededOrFailed()
+    inputs:
+      summaryFileLocation: $(System.DefaultWorkingDirectory)/lcov.info
