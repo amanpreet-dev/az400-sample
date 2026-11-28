@@ -1,0 +1,28 @@
+trigger: none
+pool:
+  vmImage: ubuntu-latest
+parameters:
+  - name: release
+    type: string
+    default: prerelease
+    values: [prerelease, release]
+steps:
+  - task: UseNode@1
+    inputs:
+      version: "22.x"
+  - task: npmAuthenticate@0
+    inputs:
+      workingFile: packages/math/.npmrc
+  - script: |
+      cd packages/math
+      if [ "${{ parameters.release }}" = "prerelease" ]; then
+        npm version "1.1.0-beta.$(Build.BuildId)" --no-git-tag-version
+      else
+        npm version "1.1.0" --no-git-tag-version
+      fi
+      npm publish
+    displayName: Version and publish
+  - script: |
+      mkdir -p /tmp/consumer && cd /tmp/consumer && cp $(Build.SourcesDirectory)/packages/math/.npmrc .
+      npm init -y >/dev/null && npm install ms@2.1.3      # pulled THROUGH the feed from npmjs upstream
+    displayName: Restore a public package via upstream
