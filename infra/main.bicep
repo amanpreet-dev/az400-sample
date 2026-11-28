@@ -3,7 +3,7 @@
 param prefix string = 'staz400'
 param location string = resourceGroup().location
 @allowed(['Standard_LRS', 'Standard_ZRS'])
-param sku string = 'Standard_LRS'
+param sku string = 'Standard_ZRS'
 
 resource sa 'Microsoft.Storage/storageAccounts@2023-05-01' = {
   name: '${prefix}${uniqueString(resourceGroup().id)}'
