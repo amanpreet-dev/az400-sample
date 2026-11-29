@@ -1,0 +1,15 @@
+name: dependency-review
+on: pull_request
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/dependency-review-action@v5
+        with:
+          fail-on-severity: high
+          deny-licenses: GPL-3.0, AGPL-3.0   # deprecated upstream: allow-licenses is the alternative (not both)
+          comment-summary-in-pr: always
