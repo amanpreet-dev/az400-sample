@@ -1,5 +1,6 @@
 import http from "node:http";
 import { add } from "./math.js";
+import { readFileSync } from "node:fs";
 
 const port = process.env.PORT || 8080;
 const version = process.env.APP_VERSION || "dev";
@@ -23,6 +24,13 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, { "content-type": "application/json" });
     return res.end(JSON.stringify({ beta: on }));
   }
+
+  // deliberately vulnerable – lab only
+  if (req.url.startsWith("/file?name=")) {
+    const name = decodeURIComponent(req.url.split("=")[1]);
+    return res.end(readFileSync(`./public/${name}`)); // path traversal
+  }
+
   res.writeHead(200, { "content-type": "text/plain" });
   res.end(
     `Hello from az400-sample running on ${port} with ${version} (2+2=${add(2, 2)})\n`,
