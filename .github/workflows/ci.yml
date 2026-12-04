@@ -27,7 +27,7 @@ jobs:
       matrix:
         node: [ '22', '24' ]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/node-test          # composite action (Part B)
         with:
           node-version: ${{ matrix.node }}
@@ -38,7 +38,7 @@ jobs:
     needs: test
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: mkdir -p out && cp -r src package.json out/
       - uses: actions/upload-artifact@v4
         with:
